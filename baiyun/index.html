@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f5d73">
+<title>Байюньшань GPS</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#f4f7f6;--fg:#12302f;--muted:#5b7473;--card:#ffffffee;--line:#d5e1df;--accent:#0f7c8c;--hi:#e8532f;
+--A:#6fa7b3;--B:#d8303f;--C:#e2b400;--D:#7bb32e}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1a1a;--fg:#e4efed;--muted:#93aaa8;--card:#152424ee;--line:#2a3d3c;--accent:#3cb4c4}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:15px/1.35 -apple-system,system-ui,"PingFang SC",Roboto,sans-serif;overflow:hidden}
+#map{position:absolute;inset:0}
+.top{position:absolute;z-index:1000;top:calc(env(safe-area-inset-top,0px) + 8px);left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.top>*{pointer-events:auto}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;color:var(--fg);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 2px 8px #0002}
+.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.side{position:absolute;z-index:1000;right:max(10px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top,0px) + 60px);display:flex;flex-direction:column;gap:8px}
+.btn{width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:20px;display:grid;place-items:center;box-shadow:0 2px 8px #0003;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.panel{position:absolute;z-index:1000;left:0;right:0;bottom:0;padding:12px max(14px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left));background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 -4px 18px #0003}
+.go{width:100%;padding:14px;border:0;border-radius:14px;background:var(--hi);color:#fff;font-size:17px;font-weight:700}
+.row{display:flex;gap:10px;align-items:center}
+.target{display:flex;align-items:center;gap:12px}
+.arrow{width:54px;height:54px;flex:0 0 54px;border-radius:50%;background:var(--hi);display:grid;place-items:center;transition:transform .3s}
+.arrow svg{width:30px;height:30px}
+.tname{font-weight:700;font-size:16px}
+.tdist{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.sub{color:var(--muted);font-size:12.5px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.stat{background:#0001;border-radius:10px;padding:6px 4px;text-align:center}
+@media (prefers-color-scheme:dark){.stat{background:#fff1}}
+.stat b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.stat span{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.near{margin-top:8px;font-size:13px}
+.near b{color:var(--accent)}
+.sheet{position:absolute;z-index:1100;inset:auto 0 0 0;max-height:70%;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:14px max(14px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left));box-shadow:0 -6px 24px #0005}
+.sheet h3{margin:12px 0 6px;font-size:14px;display:flex;align-items:center;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.stop{display:flex;justify-content:space-between;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);gap:8px}
+.stop small{color:var(--muted)}
+.stop button{border:1px solid var(--accent);background:none;color:var(--accent);border-radius:8px;padding:5px 9px;font-size:13px;font-weight:600}
+.close{float:right;border:0;background:none;font-size:24px;color:var(--muted)}
+.msg{position:absolute;z-index:1200;left:50%;top:calc(env(safe-area-inset-top,0px) + 60px);transform:translateX(-50%);background:#000c;color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;max-width:90%;text-align:center}
+.lbl{background:none;border:0;box-shadow:none;font-weight:700;font-size:11.5px;color:#123;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
+.me{width:22px;height:22px;position:relative}
+.me i{position:absolute;inset:3px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px #1a73e855,0 1px 4px #0006}
+.me .cone{position:absolute;left:50%;top:50%;width:0;height:0;transform-origin:0 0}
+.me .cone:before{content:"";position:absolute;left:-18px;top:-46px;width:36px;height:46px;background:linear-gradient(to top,#1a73e8aa,#1a73e800);clip-path:polygon(50% 100%,0 0,100% 0)}
+.leaflet-control-attribution{font-size:9px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="top" id="routesBar"></div>
+<div class="side">
+  <button class="btn" id="bFollow" title="Следовать за мной">◎</button>
+  <button class="btn" id="bRotate" title="Карта по направлению">🧭</button>
+  <button class="btn" id="bLayer" title="Слой карты">🗺</button>
+  <button class="btn" id="bList" title="Остановки">☰</button>
+</div>
+<div class="panel" id="panel">
+  <button class="go" id="bStart">▶ Включить GPS-навигацию</button>
+  <div id="live" hidden>
+    <div class="target">
+      <div class="arrow" id="arrow"><svg viewBox="0 0 24 24"><path d="M12 2l7 19-7-4-7 4z" fill="#fff"/></svg></div>
+      <div style="min-width:0;flex:1">
+        <div class="sub">Цель</div>
+        <div class="tname" id="tName">摩星岭 Moxing Summit</div>
+        <div class="row"><div class="tdist" id="tDist">—</div><div class="sub" id="tEta"></div></div>
+      </div>
+    </div>
+    <div class="near" id="near"></div>
+    <div class="stats">
+      <div class="stat"><b id="sSpd">—</b><span>км/ч</span></div>
+      <div class="stat"><b id="sAlt">—</b><span>высота м</span></div>
+      <div class="stat"><b id="sAcc">—</b><span>точность м</span></div>
+      <div class="stat"><b id="sTrk">0.00</b><span>пройдено км</span></div>
+    </div>
+  </div>
+</div>
+<div class="sheet" id="sheet" hidden></div>
+<div class="msg" id="msg" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// ---------- Данные (WGS-84, приблизительно; можно уточнить кнопкой «Я здесь») ----------
+const S = {
+ south:{zh:"白云山南门",ru:"Южные ворота",ll:[23.1560,113.2932]},
+ yuntai:{zh:"云台花园",ru:"Сад Юньтай (канатка)",ll:[23.1532,113.2906]},
+ yunhe:{zh:"云壑初探",ru:"Юньхэ Чутань",ll:[23.1584,113.2950]},
+ pugu:{zh:"蒲谷",ru:"Долина Пугу",ll:[23.1612,113.2958]},
+ general:{zh:"将军坟",ru:"Могила генерала",ll:[23.1628,113.2944]},
+ nengren:{zh:"能仁寺",ru:"Храм Нэнжэнь",ll:[23.1652,113.2978]},
+ keqi:{zh:"可憩大草坪",ru:"Газон Кэци",ll:[23.1668,113.3004]},
+ zhengxian:{zh:"郑仙岩栈道",ru:"Тропа Чжэнсяньянь",ll:[23.1690,113.2992]},
+ tiannan:{zh:"天南第一峰",ru:"Первый пик Юга",ll:[23.1712,113.2984]},
+ mingchun:{zh:"鸣春谷",ru:"Долина птиц Минчунь",ll:[23.1733,113.3008]},
+ wanwang:{zh:"白云晚望",ru:"Вечерний вид",ll:[23.1744,113.2974]},
+ shanding:{zh:"山顶广场",ru:"Площадь на вершине (канатка)",ll:[23.1752,113.2986]},
+ huanghe:{zh:"黄河石广场",ru:"Площадь Камня Хуанхэ",ll:[23.1762,113.2968]},
+ kezi:{zh:"柯子岭路口",ru:"Перекрёсток Кэцзылин",ll:[23.1784,113.2934]},
+ beilin:{zh:"广州碑林",ru:"Лес стел Гуанчжоу",ll:[23.1797,113.2958]},
+ jinxiu:{zh:"锦绣南天(观云阁)",ru:"Цзиньсю Наньтянь",ll:[23.1814,113.2980]},
+ moxingS:{zh:"摩星岭南门",ru:"Ворота Мосинлин",ll:[23.1826,113.2987]},
+ moxing:{zh:"摩星岭 382 м",ru:"МОСИНЛИН — высшая точка",ll:[23.1842,113.2992],top:true},
+ jiulong:{zh:"九龙泉",ru:"Источник Девяти драконов",ll:[23.1786,113.3008]},
+ shuangxi:{zh:"双溪",ru:"Шуанси",ll:[23.1802,113.3034]},
+ shanwan:{zh:"山湾",ru:"Шаньвань",ll:[23.1832,113.3050]},
+ villa:{zh:"山庄旅舍",ru:"Горная вилла",ll:[23.1868,113.3040]},
+ dangxiong:{zh:"荡胸亭",ru:"Павильон Дансюн",ll:[23.1904,113.3016]},
+ songtao:{zh:"白云松涛",ru:"Байюнь Сунтао",ll:[23.1934,113.3060]},
+ mingzhu:{zh:"明珠楼",ru:"Дом Минчжу",ll:[23.1955,113.3026]},
+ taohua:{zh:"桃花涧",ru:"Ручей Персиковых цветов",ll:[23.1975,113.3008]},
+ huigui:{zh:"回归林",ru:"Роща Хуэйгуй",ll:[23.1962,113.2922]},
+ bee:{zh:"蜜蜂世界",ru:"Ресторан «Мир пчёл»",ll:[23.1942,113.2870]},
+ west:{zh:"白云山西门",ru:"Западные ворота",ll:[23.1926,113.2822]}
+};
+const R = {
+ A:{name:"Линия A · 20¥ (10¥ участок)",color:"#5f9fae",stops:["south","yunhe","pugu","nengren","keqi","zhengxian","tiannan","mingchun","wanwang","shanding","huanghe"]},
+ B:{name:"Линия B",color:"#d8303f",stops:["huanghe","jiulong","shuangxi","shanwan","villa","dangxiong","songtao","mingzhu"]},
+ C:{name:"Линия C",color:"#d9a800",stops:["mingzhu","taohua","huigui","bee","west"]},
+ D:{name:"Линия D · 10¥ → вершина",color:"#6fae25",stops:["huanghe","kezi","beilin","jinxiu","moxingS","moxing"]},
+ Cab:{name:"Канатка",color:"#555",stops:["yuntai","shanding"],dash:"2 6"}
+};
+// пользовательские уточнения координат
+try{const o=JSON.parse(localStorage.getItem("byFix")||"{}");for(const k in o)if(S[k])S[k].ll=o[k];}catch(e){}
+
+// ---------- WGS-84 -> GCJ-02 (для карт Gaode) ----------
+const PI=Math.PI,AA=6378245.0,EE=0.00669342162296594323;
+function tLat(x,y){let r=-100+2*x+3*y+0.2*y*y+0.1*x*y+0.2*Math.sqrt(Math.abs(x));r+=(20*Math.sin(6*x*PI)+20*Math.sin(2*x*PI))*2/3;r+=(20*Math.sin(y*PI)+40*Math.sin(y/3*PI))*2/3;r+=(160*Math.sin(y/12*PI)+320*Math.sin(y*PI/30))*2/3;return r}
+function tLng(x,y){let r=300+x+2*y+0.1*x*x+0.1*x*y+0.1*Math.sqrt(Math.abs(x));r+=(20*Math.sin(6*x*PI)+20*Math.sin(2*x*PI))*2/3;r+=(20*Math.sin(x*PI)+40*Math.sin(x/3*PI))*2/3;r+=(150*Math.sin(x/12*PI)+300*Math.sin(x/30*PI))*2/3;return r}
+function w2g(lat,lng){let dLat=tLat(lng-105,lat-35),dLng=tLng(lng-105,lat-35);const rl=lat/180*PI;let m=Math.sin(rl);m=1-EE*m*m;const sm=Math.sqrt(m);dLat=(dLat*180)/((AA*(1-EE))/(m*sm)*PI);dLng=(dLng*180)/(AA/sm*Math.cos(rl)*PI);return[lat+dLat,lng+dLng]}
+function g2w(lat,lng){const g=w2g(lat,lng);return[lat*2-g[0],lng*2-g[1]]}
+
+// ---------- Слои ----------
+const LAYERS=[
+ {name:"Gaode карта",gcj:true,l:L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}",{subdomains:"1234",maxZoom:19,maxNativeZoom:18,attribution:"© AutoNavi"})},
+ {name:"Gaode спутник",gcj:true,l:L.layerGroup([L.tileLayer("https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}",{subdomains:"1234",maxZoom:19,maxNativeZoom:18}),L.tileLayer("https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}",{subdomains:"1234",maxZoom:19,maxNativeZoom:18})])},
+ {name:"OpenStreetMap",gcj:false,l:L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"})}
+];
+let li=0;try{li=+localStorage.getItem("byLayer")||0}catch(e){}
+const D=ll=>LAYERS[li].gcj?w2g(ll[0],ll[1]):ll; // display coords
+
+const map=L.map("map",{zoomControl:false,attributionControl:true}).setView(D(S.huanghe.ll),15);
+LAYERS[li].l.addTo(map);
+
+// ---------- Рисование маршрутов и остановок ----------
+const g=L.layerGroup().addTo(map);
+let target="moxing", visible={A:1,B:1,C:1,D:1,Cab:1};
+function draw(){
+ g.clearLayers();
+ for(const k in R){if(!visible[k])continue;const r=R[k];
+  if(k==="D")L.polyline(r.stops.map(s=>D(S[s].ll)),{color:"#fff",weight:11,opacity:.9}).addTo(g);
+  L.polyline(r.stops.map(s=>D(S[s].ll)),{color:r.color,weight:k==="D"?7:5,opacity:.9,dashArray:r.dash}).addTo(g);}
+ for(const k in S){const s=S[k];const isT=k===target;
+  const m=L.circleMarker(D(s.ll),{radius:s.top?11:isT?9:6,color:"#fff",weight:2.5,fillColor:s.top?"#e8532f":isT?"#e8532f":"#0f7c8c",fillOpacity:1}).addTo(g);
+  m.bindTooltip((s.top?"▲ ":"")+s.zh,{permanent:true,direction:"right",offset:[8,0],className:"lbl"});
+  m.on("click",()=>stopPopup(k,m));}
+}
+function stopPopup(k,m){const s=S[k];const d=me?fmtD(dist(me,s.ll)):"";
+ const div=document.createElement("div");div.innerHTML=`<b></b><br><span></span><br><small>${d}</small><br>`;
+ div.querySelector("b").textContent=s.zh;div.querySelector("span").textContent=s.ru;
+ const b1=document.createElement("button");b1.textContent="Вести сюда";b1.style.cssText="margin:6px 4px 0 0;padding:6px 10px;border-radius:8px;border:0;background:#e8532f;color:#fff;font-weight:600";
+ b1.onclick=()=>{setTarget(k);map.closePopup()};div.appendChild(b1);
+ if(me){const b2=document.createElement("button");b2.textContent="Я здесь — уточнить";b2.style.cssText="margin-top:6px;padding:6px 10px;border-radius:8px;border:1px solid #0f7c8c;background:none;color:#0f7c8c";
+  b2.onclick=()=>{fix(k);map.closePopup()};div.appendChild(b2);}
+ L.popup({offset:[0,-4]}).setLatLng(D(s.ll)).setContent(div).openOn(map);}
+function fix(k){S[k].ll=[me[0],me[1]];try{const o=JSON.parse(localStorage.getItem("byFix")||"{}");o[k]=S[k].ll;localStorage.setItem("byFix",JSON.stringify(o))}catch(e){}draw();toast("Точка «"+S[k].zh+"» сохранена по вашему GPS")}
+function setTarget(k){target=k;try{localStorage.setItem("byTarget",k)}catch(e){};draw();update();toast("Цель: "+S[k].zh)}
+try{const t=localStorage.getItem("byTarget");if(t&&S[t])target=t}catch(e){}
+draw();
+map.fitBounds(L.latLngBounds(Object.values(S).map(s=>D(s.ll))),{padding:[30,30]});
+
+// фильтр линий
+const bar=document.getElementById("routesBar");
+for(const k of ["A","B","C","D"]){const c=document.createElement("button");c.className="chip on";c.innerHTML=`<span class="dot" style="background:${R[k].color}"></span> ${k}`;
+ c.onclick=()=>{visible[k]=!visible[k];c.classList.toggle("on",!!visible[k]);draw()};bar.appendChild(c);}
+const topB=document.createElement("button");topB.className="chip";topB.style.background="#e8532f";topB.style.color="#fff";topB.textContent="▲ К вершине";
+topB.onclick=()=>{setTarget("moxing");map.setView(D(S.moxing.ll),16)};bar.appendChild(topB);
+
+// ---------- Геометрия ----------
+function dist(a,b){const R=6371000,t=PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t;const x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function bearing(a,b){const t=PI/180,y=Math.sin((b[1]-a[1])*t)*Math.cos(b[0]*t),x=Math.cos(a[0]*t)*Math.sin(b[0]*t)-Math.sin(a[0]*t)*Math.cos(b[0]*t)*Math.cos((b[1]-a[1])*t);return(Math.atan2(y,x)/t+360)%360}
+const fmtD=m=>m<1000?Math.round(m)+" м":(m/1000).toFixed(2)+" км";
+
+// ---------- GPS ----------
+let me=null,acc=0,head=null,compass=null,follow=true,rotate=false,track=[],trackLen=0,last=null,meM,accC,trackL,wake=null,speed=null;
+const meIcon=L.divIcon({className:"",html:'<div class="me"><div class="cone" id="cone"></div><i></i></div>',iconSize:[22,22],iconAnchor:[11,11]});
+function start(){
+ if(!("geolocation" in navigator)){toast("Геолокация не поддерживается этим браузером");return}
+ // компас (iOS требует разрешение по нажатию)
+ try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==="function"){DeviceOrientationEvent.requestPermission().then(p=>{if(p==="granted")listenCompass()}).catch(()=>{})}else listenCompass()}catch(e){}
+ navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+ document.getElementById("bStart").hidden=true;document.getElementById("live").hidden=false;
+ toast("Ищу спутники…");
+ try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(w=>wake=w).catch(()=>{})}catch(e){}
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&navigator.wakeLock)navigator.wakeLock.request("screen").then(w=>wake=w).catch(()=>{})});
+}
+function listenCompass(){
+ const h=e=>{let c=null;if(e.webkitCompassHeading!=null)c=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)c=(360-e.alpha)%360;if(c!=null){compass=c;orient()}};
+ window.addEventListener("deviceorientationabsolute",h,true);window.addEventListener("deviceorientation",h,true);
+}
+function onErr(e){if(e.code===3){if(!me)toast("Слабый сигнал GPS, продолжаю искать…");return}toast(e.code===1?"Нет доступа к геолокации. Разрешите её в настройках браузера (Safari → Местоположение) и обновите страницу.":"GPS: "+e.message)}
+function onPos(p){
+ const c=p.coords;me=[c.latitude,c.longitude];acc=c.accuracy;speed=c.speed;
+ if(c.heading!=null&&!isNaN(c.heading)&&(c.speed||0)>0.8)head=c.heading;
+ const d=D(me);
+ if(!meM){meM=L.marker(d,{icon:meIcon,zIndexOffset:1000}).addTo(map);accC=L.circle(d,{radius:acc,color:"#1a73e8",weight:1,fillOpacity:.12}).addTo(map);trackL=L.polyline([],{color:"#1a73e8",weight:4,opacity:.7}).addTo(map);map.setView(d,17);toast("GPS найден ✓")}
+ meM.setLatLng(d);accC.setLatLng(d).setRadius(acc);
+ if(acc<40){if(last){const s=dist(last,me);if(s>4&&s<200){trackLen+=s;track.push(me);last=me}}else{last=me;track.push(me)}trackL.setLatLngs(track.map(D))}
+ if(follow)map.panTo(d,{animate:true,duration:.6});
+ document.getElementById("sAlt").textContent=c.altitude!=null?Math.round(c.altitude):"—";
+ document.getElementById("sAcc").textContent=Math.round(acc);
+ document.getElementById("sSpd").textContent=speed!=null&&speed>=0?(speed*3.6).toFixed(1):"—";
+ document.getElementById("sTrk").textContent=(trackLen/1000).toFixed(2);
+ update();orient();
+}
+function curHead(){return compass!=null&&!((speed||0)>2&&head!=null)?compass:head}
+function orient(){
+ const h=curHead();const cone=document.getElementById("cone");
+ if(cone){cone.style.display=h==null?"none":"block";if(h!=null)cone.style.transform=`rotate(${h}deg)`}
+ if(me){const b=bearing(me,S[target].ll);document.getElementById("arrow").style.transform=`rotate(${(b-(h||0)+360)%360}deg)`}
+ const mp=document.getElementById("map");
+ if(rotate&&h!=null){mp.style.transform=`rotate(${-h}deg) scale(1.42)`;mp.style.transition="transform .3s"}else mp.style.transform="";
+}
+function update(){
+ const t=S[target];document.getElementById("tName").textContent=t.zh+" · "+t.ru;
+ if(!me)return;
+ const d=dist(me,t.ll);document.getElementById("tDist").textContent=fmtD(d);
+ const b=bearing(me,t.ll);const dirs=["С","СВ","В","ЮВ","Ю","ЮЗ","З","СЗ"];
+ document.getElementById("tEta").textContent=`по прямой · ${dirs[Math.round(b/45)%8]} · пешком ~${Math.max(1,Math.round(d*1.4/70))} мин`;
+ // ближайшая остановка и линии
+ let best=null,bd=1e9;for(const k in S){const x=dist(me,S[k].ll);if(x<bd){bd=x;best=k}}
+ const lines=Object.keys(R).filter(r=>r!=="Cab"&&R[r].stops.includes(best));
+ const n=document.getElementById("near");n.textContent="";
+ n.append("Ближайшая остановка: ");const bb=document.createElement("b");bb.textContent=S[best].zh;n.append(bb," — "+fmtD(bd)+(lines.length?" · линии "+lines.join(", "):""));
+ if(bd<40){n.append(" · вы на месте");}
+ // подсказка к вершине
+ if(target==="moxing"){const onD=R.D.stops.includes(best);const h=document.createElement("div");h.className="sub";
+  h.textContent=onD?"Вы на линии D — она идёт прямо к Мосинлин (10¥).":bd<400&&best==="huanghe"?"Садитесь на линию D от площади Хуанхэ до Мосинлин.":"Путь к вершине: доберитесь до площади Камня Хуанхэ (黄河石广场), там линия D.";n.appendChild(h)}
+}
+
+// ---------- Кнопки ----------
+const $=id=>document.getElementById(id);
+$("bStart").onclick=start;
+$("bFollow").classList.add("on");
+$("bFollow").onclick=()=>{follow=!follow;$("bFollow").classList.toggle("on",follow);if(follow&&me)map.setView(D(me),Math.max(map.getZoom(),16))};
+map.on("dragstart",()=>{follow=false;$("bFollow").classList.remove("on")});
+$("bRotate").onclick=()=>{rotate=!rotate;$("bRotate").classList.toggle("on",rotate);if(rotate&&curHead()==null)toast("Нет компаса: начните идти, направление появится по GPS");orient()};
+$("bLayer").onclick=()=>{map.removeLayer(LAYERS[li].l);li=(li+1)%LAYERS.length;LAYERS[li].l.addTo(map);try{localStorage.setItem("byLayer",li)}catch(e){}
+ draw();if(meM){meM.setLatLng(D(me));accC.setLatLng(D(me));trackL.setLatLngs(track.map(D))}toast(LAYERS[li].name)};
+$("bList").onclick=()=>{const sh=$("sheet");sh.hidden=false;sh.innerHTML='<button class="close" id="cl">×</button><b>Остановки</b><div class="sub">Нажмите «Вести», чтобы выбрать цель. Если вы стоите на остановке, а точка на карте не совпадает — «Я здесь».</div>';
+ for(const k of ["D","A","B","C"]){const r=R[k];const h=document.createElement("h3");h.innerHTML=`<span class="dot" style="background:${r.color}"></span>`;h.append(r.name);sh.appendChild(h);
+  for(const s of r.stops){const st=S[s];const row=document.createElement("div");row.className="stop";const l=document.createElement("div");l.innerHTML="<div></div><small></small>";l.firstChild.textContent=st.zh;l.lastChild.textContent=st.ru+(me?" · "+fmtD(dist(me,st.ll)):"");
+   const bx=document.createElement("div");bx.style.cssText="display:flex;gap:6px;flex:0 0 auto";
+   const go=document.createElement("button");go.textContent="Вести";go.onclick=()=>{setTarget(s);sh.hidden=true;map.setView(D(st.ll),16);follow=false;$("bFollow").classList.remove("on")};bx.appendChild(go);
+   if(me){const f=document.createElement("button");f.textContent="Я здесь";f.onclick=()=>{fix(s);sh.hidden=true};bx.appendChild(f)}
+   row.append(l,bx);sh.appendChild(row)}}
+ $("cl").onclick=()=>sh.hidden=true;};
+let tt;function toast(t){const m=$("msg");m.textContent=t;m.hidden=false;clearTimeout(tt);tt=setTimeout(()=>m.hidden=true,3500)}
+update();
+</script>
+</body>
+</html>
